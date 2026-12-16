@@ -2,7 +2,7 @@
 
 一个基于 **OpenAI Live 实时双工语音 + Tesla Fleet API + 百度地图** 构建的开源车载 AI 语音助手。支持连续自然对话、浏览器本地唤醒词「你好，金豆」、一句话多点顺路导航与多任务并行控车、车机休眠自动唤醒，以及跨会话个人偏好记忆。
 
-> 进阶文档：[中文指令与接口清单](docs/voice-commands.md) · [生产部署与证书模板](deploy/README.md) · [日志与用量排查](deploy/LOGGING.md) · [完整更新日志](CHANGELOG.md)
+> 进阶文档：[API Key 获取指南](docs/api-keys-guide.md) · [中文指令与接口清单](docs/voice-commands.md) · [生产部署与证书模板](deploy/README.md) · [日志与用量排查](deploy/LOGGING.md) · [完整更新日志](CHANGELOG.md)
 
 ---
 
@@ -71,7 +71,7 @@ pip install -r requirements-lock.txt
 cp .env.example .env
 ```
 
-按需编辑 `.env`（也可留空，启动后直接在网页的 **“接口与密钥配置”** 面板中填写并保存）。
+按需编辑 `.env`（也可留空，启动后直接在网页的 **“接口与密钥配置”** 面板中填写并保存）。各项 Key 与 Tesla 虚拟钥匙申请步骤详见 [API Key 获取指南](docs/api-keys-guide.md)。
 
 ### 4. 启动本地服务
 
