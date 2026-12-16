@@ -1,0 +1,10 @@
+[Unit]
+Description=Expire FinalT static cache records hourly
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+RandomizedDelaySec=60
+
+[Install]
+WantedBy=timers.target

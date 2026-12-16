@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <title>Tesla AI 语音助手</title>
+  <link rel="stylesheet" href="/style.css?v=wake-1" />
+</head>
+<body>
+  <header>
+    <div class="brand">Tesla GPT Live <span class="version">v0.2.4</span></div>
+    <div class="header-actions">
+      <button class="settings-btn" id="openSettings" disabled>接口与密钥配置</button>
+      <button class="settings-btn" id="logout" hidden>退出</button>
+    </div>
+  </header>
+
+  <div class="pills">
+    <div class="pill"><span class="dot" id="dot-openai"></span>OpenAI 官方</div>
+    <div class="pill"><span class="dot" id="dot-tesla"></span>Tesla API</div>
+    <div class="pill"><span class="dot" id="dot-baidu"></span>百度地图</div>
+    <div class="pill"><span class="dot" id="dot-ha"></span>Home Assistant</div>
+  </div>
+
+  <main>
+    <div class="orb-wrap">
+      <button id="orb" type="button" aria-label="开始对话" title="开始对话" disabled>
+        <canvas id="voiceMatter" class="voice-matter-canvas" aria-hidden="true"></canvas>
+      </button>
+      <div class="voice-status">
+        <span id="status" role="status">正在检查登录状态…</span>
+        <button type="button" id="wakeControl" hidden>开启「你好，金豆」</button>
+      </div>
+    </div>
+
+    <div class="feed" id="feed">
+      <div class="msg sys">使用 GPT-Live 对话。你可以随时插话；接口与音色可在右上角「接口与密钥配置」中调整。</div>
+    </div>
+
+    <section class="terminal">
+      <div class="term-bar">
+        <span>实时运行日志（/ws/logs）</span>
+        <div class="term-actions">
+          <button id="toggleScroll">自动滚动: 开</button>
+          <button id="clearLogs">清空</button>
+        </div>
+      </div>
+      <div class="term-body" id="termBody"></div>
+    </section>
+  </main>
+
+  <div class="modal-mask open auth-mask" id="authMask">
+    <form class="modal auth-modal" id="authForm" aria-labelledby="authTitle">
+      <h2 id="authTitle">连接你的语音助手</h2>
+      <p class="form-hint">输入启动终端中显示的访问码，即可配置接口并开始对话。</p>
+      <label for="accessToken">访问码</label>
+      <input id="accessToken" type="password" autocomplete="current-password" required />
+      <p class="form-error" id="authError" role="alert"></p>
+      <button class="btn-primary" id="loginButton" type="submit">进入控制台</button>
+    </form>
+  </div>
+
+  <div class="modal-mask" id="modalMask">
+    <div class="modal">
+      <h2>接口与密钥配置</h2>
+      <p class="form-hint">密钥留空会保留现有配置。保存后请重新连接语音会话。</p>
+
+      <div class="group-title">1. OpenAI 官方直连（Live 语音与 GPT-Transcribe 转写）</div>
+      <label for="OPENAI_BASE_URL">OPENAI_BASE_URL（官方接口地址）</label>
+      <input id="OPENAI_BASE_URL" type="text" placeholder="https://api.openai.com/v1" />
+
+      <label for="OPENAI_API_KEY">OPENAI_API_KEY（OpenAI 官方密钥）</label>
+      <input id="OPENAI_API_KEY" type="password" placeholder="填入 OpenAI API Key" />
+
+      <label for="LIVE_MODEL">LIVE_MODEL（Live 语音模型）</label>
+      <input id="LIVE_MODEL" type="text" placeholder="gpt-live-1.1" />
+
+      <label for="LIVE_VOICE">Live 语音音色</label>
+      <select id="LIVE_VOICE">
+        <option value="">marin（默认）</option>
+        <option value="marin">marin</option>
+        <option value="pearl">pearl</option>
+        <option value="quartz">quartz</option>
+        <option value="ripple">ripple</option>
+        <option value="halo">halo</option>
+        <option value="vesper">vesper</option>
+        <option value="willow">willow</option>
+        <option value="stone">stone</option>
+        <option value="gleam">gleam</option>
+        <option value="meridian">meridian</option>
+        <option value="bossa">bossa</option>
+        <option value="tempo">tempo</option>
+        <option value="beacon">beacon</option>
+        <option value="delta">delta</option>
+        <option value="cinder">cinder</option>
+        <option value="calandria">calandria</option>
+        <option value="compas">compas</option>
+        <option value="hornero">hornero</option>
+        <option value="luciernaga">luciernaga</option>
+        <option value="destello">destello</option>
+        <option value="nuri">nuri</option>
+        <option value="juni">juni</option>
+        <option value="flitz">flitz</option>
+        <option value="brise">brise</option>
+        <option value="sillage">sillage</option>
+        <option value="nira">nira</option>
+        <option value="harema">harema</option>
+        <option value="shida">shida</option>
+        <option value="noeul">noeul</option>
+      </select>
+      <p class="form-hint">切换音色后点击保存，结束当前对话并重新连接后生效。</p>
+
+      <div class="group-title">2. 文本模型接口</div>
+      <p class="form-hint">首次启用独立文本接口时，请同时填写地址和配套密钥。Live 语音和 GPT-Transcribe 转写仍使用上方的官方接口。</p>
+      <label for="TEXT_BASE_URL">TEXT_BASE_URL（文本接口地址）</label>
+      <input id="TEXT_BASE_URL" type="text" placeholder="https://example.com/v1" />
+
+      <label for="TEXT_API_KEY">TEXT_API_KEY（文本接口密钥）</label>
+      <input id="TEXT_API_KEY" type="password" autocomplete="off" placeholder="填入文本接口的 API Key" />
+
+      <label for="LIVE_BACKEND_MODEL">LIVE_BACKEND_MODEL（处理 Live 委托的任务，选择工具并填写参数）</label>
+      <input id="LIVE_BACKEND_MODEL" type="text" placeholder="例如 gpt-6.2-astra" />
+
+      <label for="ROUTER_MODEL">ROUTER_MODEL（导航规划、联网搜索与复杂车控）</label>
+      <input id="ROUTER_MODEL" type="text" placeholder="例如 gpt-6.2-astra" />
+
+      <div class="group-title">3. Tesla Fleet API（车辆数据、控车与导航）</div>
+      <label for="TESLA_API_URL">TESLA_API_URL（车辆数据接口，留空使用中国区）</label>
+      <input id="TESLA_API_URL" type="text" placeholder="https://fleet-api.prd.cn.vn.cloud.tesla.cn" />
+
+      <label for="TESLA_PROXY_URL">TESLA_PROXY_URL（控车与发送导航所需的签名代理地址）</label>
+      <input id="TESLA_PROXY_URL" type="text" placeholder="填写已部署的签名代理 HTTPS 地址" />
+      <p class="form-hint">查询电量和位置直接访问 Tesla 车辆数据接口。车辆离线时会尝试读取上次记录的电量，并说明记录时间；查询当前位置需要车辆在线。控车与发送导航还需部署签名代理，并在 Tesla App 中完成应用公钥配对。</p>
+
+      <label>TESLA_VIN（17 位车架号）</label>
+      <input id="TESLA_VIN" type="text" placeholder="填入车辆 17 位 VIN" />
+
+      <label>TESLA_ACCESS_TOKEN（当前访问令牌）</label>
+      <input id="TESLA_ACCESS_TOKEN" type="password" placeholder="填入 Tesla Access Token" />
+
+      <label for="TESLA_AUTH_URL">TESLA_AUTH_URL（令牌刷新地址，按账号地区选择）</label>
+      <input id="TESLA_AUTH_URL" type="text" list="teslaAuthUrls" placeholder="https://fleet-auth.prd.vn.cloud.tesla.com/oauth2/v3/token" />
+      <datalist id="teslaAuthUrls">
+        <option value="https://fleet-auth.prd.vn.cloud.tesla.com/oauth2/v3/token">全球账号</option>
+        <option value="https://auth.tesla.cn/oauth2/v3/token">中国区账号</option>
+      </datalist>
+
+      <label>TESLA_CLIENT_ID（Tesla 应用授权及自动刷新）</label>
+      <input id="TESLA_CLIENT_ID" type="text" placeholder="Tesla Developer Client ID" />
+
+      <label>TESLA_CLIENT_SECRET（Tesla 应用授权所需）</label>
+      <input id="TESLA_CLIENT_SECRET" type="password" placeholder="Tesla Developer Client Secret" />
+
+      <label>TESLA_REFRESH_TOKEN（选填：用于自动刷新 Token）</label>
+      <input id="TESLA_REFRESH_TOKEN" type="password" placeholder="Tesla Refresh Token" />
+
+      <label>TESLA_REDIRECT_URI（与开发者后台登记的重定向 URI 一致）</label>
+      <input id="TESLA_REDIRECT_URI" type="text" placeholder="https://your-domain.example.com/auth/tesla/callback" />
+
+      <label>TESLA_OAUTH_SCOPES（与应用获批范围一致，空格分隔）</label>
+      <input id="TESLA_OAUTH_SCOPES" type="text" placeholder="openid offline_access user_data vehicle_device_data vehicle_location vehicle_cmds vehicle_charging_cmds energy_device_data energy_cmds" />
+      <p class="form-hint">默认申请个人资料、车辆信息、车辆位置、车辆命令、车辆充电管理、能源产品信息和能源产品命令七项权限，以及登录和自动刷新权限。权限扩大后，需要重新连接 Tesla 账号并确认授权。</p>
+      <p class="form-hint">中国区应用获批后，填写凭据并连接账号，访问令牌会自动保存。连接或管理授权前会先保存本页配置。</p>
+      <div class="modal-actions">
+        <button class="btn-primary" id="connectTesla" type="button">连接 Tesla 账号（中国区）</button>
+        <button class="btn-cancel" id="manageTesla" type="button">管理 Tesla 授权</button>
+      </div>
+      <p class="form-hint">管理授权会打开 Tesla 官方页面，可调整权限或取消授权，完成后可返回本站。</p>
+      <p class="form-hint"><a href="https://www.tesla.com/_ak/your-domain.example.com" target="_blank" rel="noopener noreferrer">添加车辆钥匙（在手机 Tesla App 中完成）</a>。控车前需车主在车辆附近确认添加；账号授权与车辆钥匙配对是两个步骤。</p>
+
+      <details>
+        <summary>商业充电账户（选填）</summary>
+        <label for="TESLA_CHARGING_CLIENT_ID">充电账户 Client ID</label>
+        <input id="TESLA_CHARGING_CLIENT_ID" type="password" placeholder="Tesla 商业充电账户 ApiClientId" />
+        <label for="TESLA_CHARGING_CLIENT_KEY">充电账户 Client Key</label>
+        <input id="TESLA_CHARGING_CLIENT_KEY" type="password" placeholder="Tesla 商业充电账户 ApiClientKey" />
+        <p class="form-hint">仅商业车队充电会话查询需要，使用 Tesla 单独提供的充电账户凭据。普通充电记录、账单及车辆控制使用 Tesla 账号授权，此处可留空。</p>
+      </details>
+
+      <div class="group-title">4. 百度地图 Web 服务 API（搜店导航必填）</div>
+      <label>BAIDU_MAP_AK</label>
+      <input id="BAIDU_MAP_AK" type="password" placeholder="百度地图服务端 AK" />
+
+      <div class="group-title">5. Home Assistant（控家里大门/家电选填）</div>
+      <label>HA_URL</label>
+      <input id="HA_URL" type="text" placeholder="http://homeassistant.local:8123" />
+
+      <label>HA_TOKEN（长期访问令牌）</label>
+      <input id="HA_TOKEN" type="password" placeholder="填入 HA 长期访问令牌" />
+
+      <label>HA_GATE_ENTITY（大门实体 ID）</label>
+      <input id="HA_GATE_ENTITY" type="text" placeholder="cover.back_gate" />
+
+      <p class="form-error" id="settingsError" role="alert"></p>
+      <div class="modal-actions">
+        <button class="btn-cancel" id="closeSettings">取消</button>
+        <button class="btn-primary" id="saveSettings">保存并立即生效</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/vendor/three.min.js?v=82"></script>
+  <script src="/voice-matter.js?v=matter-20261212-2"></script>
+  <script src="/app.js?v=live-v0.1.4"></script>
+</body>
+</html>

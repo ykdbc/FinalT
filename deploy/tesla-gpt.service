@@ -1,0 +1,29 @@
+[Unit]
+Description=Tesla GPT assistant
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=tesla-gpt
+Group=tesla-gpt
+WorkingDirectory=/opt/tesla-gpt
+Environment=APP_PRINT_ACCESS_TOKEN=0
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/opt/tesla-gpt/.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 18080 --proxy-headers --forwarded-allow-ips 127.0.0.1 --no-access-log
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/opt/tesla-gpt
+RestrictSUIDSGID=true
+LockPersonality=true
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target
