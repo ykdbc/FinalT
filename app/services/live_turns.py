@@ -262,8 +262,18 @@ class LiveTurns:
         if not self.active():
             raise ServiceError("语音连接已切换，未执行旧请求")
         nav_id = self.memory.context_id if self.memory else context_id
+        def _nav_interrupted():
+            if turn is self.current:
+                return False
+            newer = (self.current.text or "").strip()
+            if not newer:
+                return False
+            if self.current.navigation_claimed:
+                return True
+            return bool(re.search(r"取消|别导|不要导|不去|算了|停止导航|换个|改去|改到|导航|路线|行程", newer))
+
         def owns_navigation():
-            return self.active() and (turn.navigation_claimed or turn is self.current)
+            return self.active() and (turn.navigation_claimed or turn is self.current or not _nav_interrupted())
         token = navigation.current_request.set(navigation.Request(turn, owns_navigation))
         try:
             return await self._route(dispatch, context_id, category, intent, turn, tool_args, nav_id, multi=multi)
@@ -351,14 +361,25 @@ class LiveTurns:
                 previous = self.previous_speech if time.monotonic() - self.previous_at <= 60 else ""
                 logger.info("live single destination tool=%s mode=%s region=%s context=%s",
                             category, params["mode"], bool(params.get("region")), bool(previous))
+                def _still_current():
+                    if not self.active():
+                        return False
+                    if turn is self.current:
+                        return turn.text.strip() == raw
+                    newer = (self.current.text or "").strip()
+                    if self.current.navigation_claimed:
+                        return False
+                    if newer and re.search(r"取消|别导|不要导|不去|算了|停止导航|换个|改去|改到|导航|路线|行程", newer):
+                        return False
+                    return True
                 return await route_ai_navigation(raw, context_id,
                     previous=previous, place_history=self.place_history,
-                    still_current=lambda: self.active() and turn is self.current and turn.text.strip() == raw, **params)
+                    still_current=_still_current, **params)
             if category == "send_planned_trip":
                 from app.services.trip_planner import send_planned_trip
                 return await send_planned_trip(
                     raw, context_id,
-                    still_current=lambda: self.active() and turn is self.current and turn.text.strip() == raw,
+                    still_current=lambda: self.active() and (turn is self.current and turn.text.strip() == raw or (turn is not self.current and not self.current.navigation_claimed and not re.search(r"取消|别导|不要导|不去|算了|停止导航|换个|改去|改到|导航|路线|行程", (self.current.text or "").strip()))),
                     destination=tool_args.get("destination", ""),
                     region=tool_args.get("region", ""),
                 )
@@ -368,7 +389,7 @@ class LiveTurns:
                 logger.info("trip input turn=%s segment_chars=%s request_chars=%s draft_stops=%s",
                             turn.number, len(raw), len(speech), len(tool_args["stops"]))
                 return await plan_trip(speech, context_id, place_history=_trip_history(turn, speech, self.place_history),
-                    still_current=lambda: self.active() and turn is self.current and turn.text.strip() == raw, **tool_args)
+                    still_current=lambda: self.active() and (turn is self.current and turn.text.strip() == raw or (turn is not self.current and not self.current.navigation_claimed and not re.search(r"取消|别导|不要导|不去|算了|停止导航|换个|改去|改到|导航|路线|行程", (self.current.text or "").strip()))), **tool_args)
             if category in {"set_cabin_temperature", "start_and_set_cabin_temperature"}:
                 plan = voice_actions.build_temperature_plan(
                     start_ac=category == "start_and_set_cabin_temperature", **tool_args)

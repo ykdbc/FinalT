@@ -738,7 +738,8 @@ class _LiveBridge:
                     await self._end(turn)
                     return
                 entries = [(c["name"], r) for c, r in zip(calls, results) if not r.get("already_announced")]
-                if not entries or turn is not self.turns.current or not self.turns.active():
+                nav_finished = any(name in _NAV_TOOLS for name, _ in entries)
+                if not entries or not self.turns.active() or self.close_requested or (turn is not self.turns.current and not nav_finished):
                     self.trace.event("commentary", turn.number, current_turn=self.turns.current.number,
                                      status="already_announced" if not entries else "superseded")
                     return
