@@ -93,7 +93,7 @@ def _format_checkup_report(data: dict) -> str:
     if isinstance(lvl, (int, float)):
         b_line = f"剩余电量 {int(lvl)}%"
         if isinstance(rng, (int, float)):
-            b_line += f"，表显续航约 {rng} 公里"
+            b_line += f"，表显续航约 {round(rng)} 公里"
         if bat.get("is_charging"):
             pwr = bat.get("charger_power_kw")
             mins = bat.get("minutes_to_full_charge")
@@ -123,7 +123,7 @@ def _format_read_vehicle_report(cmd: str, data: dict) -> str:
         if isinstance(lvl, (int, float)):
             parts.append(f"剩余电量 {int(lvl)}%")
         if isinstance(rng, (int, float)):
-            parts.append(f"表显续航约 {rng} 公里")
+            parts.append(f"表显续航约 {round(rng)} 公里")
         if parts:
             if data.get("data_source") == "cached":
                 ts = data.get("battery_updated_at") or "时间未知"
