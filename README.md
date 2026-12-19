@@ -213,6 +213,10 @@ sudo systemctl restart tesla-gpt.service
 
 ## 版本记录
 
+### v0.2.9 · 2026-12-19
+
+- 全车体检 0ms 直报、Tesla 控车偶发 500 自动重试、未绑车友好引导及放宽单点地名后缀匹配
+
 ### v0.2.8 · 2026-12-19
 
 - 清除 live_backend 硬编码念经纬度的逻辑并改为中文地址零延迟直报，修复半途唤醒查路况 native_latitude 缺失回退

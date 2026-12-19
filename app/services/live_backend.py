@@ -61,6 +61,55 @@ def _answer(output):
     return redact(answer)
 
 
+def _format_checkup_report(data: dict) -> str:
+    parts = []
+    alerts = data.get("alerts") or []
+    if alerts:
+        parts.append("请注意告警：" + "；".join(str(a) for a in alerts))
+    sec = data.get("security") or {}
+    if sec.get("parked_or_locked") or sec.get("open_items"):
+        lock_txt = "已上锁" if sec.get("locked") is True else ("未上锁" if sec.get("locked") is False else "锁车状态未知")
+        open_items = sec.get("open_items") or []
+        if open_items:
+            parts.append(f"车辆{lock_txt}，注意未关闭项：{'、'.join(open_items)}")
+        else:
+            parts.append(f"车辆{lock_txt}，车门、前后备箱和车窗均已关好")
+    loc = data.get("location") or {}
+    addr = str(loc.get("address") or "").strip()
+    if addr:
+        parts.append(f"当前位置在{addr}")
+    w = data.get("weather") or {}
+    if w.get("condition"):
+        temp = w.get("temperature_c")
+        temp_txt = f"{temp}度" if isinstance(temp, (int, float)) else ""
+        impact = str(w.get("driving_impact") or "").strip()
+        w_line = f"当前天气{w['condition']}{temp_txt}"
+        if impact:
+            w_line += f"，{impact}"
+        parts.append(w_line)
+    bat = data.get("battery") or {}
+    lvl = bat.get("battery_level")
+    rng = bat.get("battery_range_km")
+    if isinstance(lvl, (int, float)):
+        b_line = f"剩余电量 {int(lvl)}%"
+        if isinstance(rng, (int, float)):
+            b_line += f"，表显续航约 {rng} 公里"
+        if bat.get("is_charging"):
+            pwr = bat.get("charger_power_kw")
+            mins = bat.get("minutes_to_full_charge")
+            b_line += "，正在充电"
+            if isinstance(pwr, (int, float)) and pwr > 0:
+                b_line += f"（功率 {pwr} 千瓦"
+                if isinstance(mins, (int, float)) and mins > 0:
+                    b_line += f"，预计约 {int(mins)} 分钟充满）"
+                else:
+                    b_line += "）"
+            elif isinstance(mins, (int, float)) and mins > 0:
+                b_line += f"（预计约 {int(mins)} 分钟充满）"
+        parts.append(b_line)
+    return "；".join(parts) + "。" if parts else ""
+
+
 class LiveBackend:
     def __init__(self, settings):
         self.base, self.key, self.model = settings
@@ -123,7 +172,12 @@ class LiveBackend:
             # The navigation service has the exact map label and receipt.
             return redact(result["message"])
         if name == "read_vehicle" and result.get("ok") and result.get("executed"):
+            cmd = result["executed"][0].get("command", "")
             data = result["executed"][0].get("result", {})
+            if cmd == "vehicle_checkup" and isinstance(data, dict):
+                spoken = _format_checkup_report(data)
+                if spoken:
+                    return spoken
             if data.get("data_source") == "live" and isinstance(data.get("address"), str) and data["address"].strip():
                 return f"车辆当前位置在{data['address'].strip()}。"
             if data.get("data_source") == "live" and all(type(data.get(k)) in (int, float) for k in ("lat", "lon")):

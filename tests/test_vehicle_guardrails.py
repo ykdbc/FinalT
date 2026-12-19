@@ -73,6 +73,21 @@ class VehicleGuardrailsTests(unittest.TestCase):
         self.assertNotIn("lat", loc_data)
         self.assertNotIn("lon", loc_data)
 
+    def test_checkup_fast_report_formats_cleanly(self):
+        from app.services.live_backend import _format_checkup_report
+
+        spoken = _format_checkup_report({
+            "alerts": [],
+            "security": {"locked": True, "parked_or_locked": True, "open_items": []},
+            "location": {"address": "浙江省湖州市安吉县丰华路"},
+            "weather": {"condition": "中雪", "temperature_c": 1.1, "driving_impact": "注意路面湿滑"},
+            "battery": {"battery_level": 60, "battery_range_km": 264.9, "is_charging": False},
+        })
+        self.assertIn("已上锁", spoken)
+        self.assertIn("安吉县丰华路", spoken)
+        self.assertIn("中雪", spoken)
+        self.assertIn("60%", spoken)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -355,6 +355,11 @@ async def request_endpoint(method: str, path: str, payload: dict | None = None,
                     and "vehicle_data_cached" not in path and get_setting("TESLA_VIN")):
                 if await wake_and_wait():
                     resp = await send(headers)
+            # Transient 500/502/503 on non-navigation vehicle commands: retry once after 1s.
+            if (resp.status_code in {500, 502, 503} and attempt is None
+                    and "/command/" in path and not early_read.get()):
+                await asyncio.sleep(1.0)
+                resp = await send(headers)
     except httpx.RequestError as exc:
         raise connection_error("Tesla", command=mutation) from exc
     if not resp.is_success:
@@ -386,7 +391,7 @@ async def _request(method: str, path: str, payload: dict | None = None) -> dict:
         attempt = _navigation_attempt.get()
         if attempt is not None:
             attempt.failure_kind = "not_sent"
-        raise ServiceError("请先配置 TESLA_VIN")
+        raise ServiceError("请先配置 TESLA_VIN（点右上角「接口与密钥配置」→「连接 Tesla 账号」即可自动绑定车辆）")
     transport = "rest" if method == "GET" or (method == "POST" and path in REST_COMMAND_PATHS) else "command_proxy"
     return await request_endpoint(method, f"/api/1/vehicles/{quote(vin, safe='')}/{path}", payload,
                                   transport=transport, mutation=method != "GET")
