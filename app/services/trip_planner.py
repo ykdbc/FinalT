@@ -183,12 +183,18 @@ async def _submit_trip(context_id, trip):
     return {**result, **_describe(trip), "preview_only": False}
 
 
-async def send_planned_trip(raw, context_id, *, still_current=None):
+async def send_planned_trip(raw, context_id, *, still_current=None, destination="", region=""):
     _prune()
     trip = _pending.get(context_id)
     if not trip:
         if context_id in nav._sessions:
             return await nav.route_ai_navigation(raw, context_id, mode="navigate", still_current=still_current)
+        fallback_dest = str(destination or "").strip()
+        if fallback_dest:
+            return await nav.route_ai_navigation(
+                raw, context_id, mode="navigate", query=fallback_dest,
+                region=str(region or "").strip(), still_current=still_current,
+            )
         last = nav._last(context_id)
         if last and nav.current_request.get():
             # Live may use this tool for a follow-up after a route has already

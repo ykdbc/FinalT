@@ -356,7 +356,12 @@ class LiveTurns:
                     still_current=lambda: self.active() and turn is self.current and turn.text.strip() == raw, **params)
             if category == "send_planned_trip":
                 from app.services.trip_planner import send_planned_trip
-                return await send_planned_trip(raw, context_id, still_current=lambda: self.active() and turn is self.current and turn.text.strip() == raw)
+                return await send_planned_trip(
+                    raw, context_id,
+                    still_current=lambda: self.active() and turn is self.current and turn.text.strip() == raw,
+                    destination=tool_args.get("destination", ""),
+                    region=tool_args.get("region", ""),
+                )
             if category == "plan_trip":
                 from app.services.trip_planner import plan_trip
                 speech = _trip_words(turn, tool_args)

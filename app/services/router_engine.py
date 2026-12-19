@@ -55,7 +55,7 @@ CATEGORY_SCHEMAS = {
     "climate": [
         _fn("get_vehicle_climate_state", "只读查询当前车内外温度、空调开关状态及已设温度，不改变任何车辆设置"),
         _fn("auto_conditioning_start", "打开空调"),
-        _fn("auto_conditioning_stop", "关闭空调"),
+        _fn("auto_conditioning_stop", "关闭全车空调（无单独关闭主驾或副驾一侧空调的接口）"),
         _fn("set_temps", "设主副驾温度(C)", {"driver_temp": {"type": "number"}, "passenger_temp": {"type": "number"}}, ["driver_temp", "passenger_temp"]),
         _fn("set_preconditioning_max", "最大除霜", {"on": {"type": "boolean"}}, ["on"]),
         _fn("set_climate_keeper_mode", "0关 1保持 2宠物 3露营", {"climate_keeper_mode": {"type": "integer", "enum": [0, 1, 2, 3]}}, ["climate_keeper_mode"]),
@@ -67,9 +67,9 @@ CATEGORY_SCHEMAS = {
     "body": [
         _fn("door_lock", "锁车"),
         _fn("door_unlock", "解锁"),
-        _fn("window_control", "车窗通风或全关", {"command": {"type": "string", "enum": ["vent", "close"]}}, ["command"]),
+        _fn("window_control", "仅支持四窗同时通风(vent)或全关(close)；不支持单独控制主驾/副驾/左/右某一扇车窗，遇单窗请求勿调用", {"command": {"type": "string", "enum": ["vent", "close"]}}, ["command"]),
         _fn("actuate_trunk", "前后备箱", {"which_trunk": {"type": "string", "enum": ["front", "rear"]}}, ["which_trunk"]),
-        _fn("flash_lights", "闪灯"),
+        _fn("flash_lights", "仅限闪灯寻车（车灯闪一下即灭）；特斯拉官方无常亮/关闭大灯、近光灯、顶灯或转向灯接口，严禁拿此工具冒充开关车灯"),
         _fn("honk_horn", "鸣笛"),
         _fn("set_sentry_mode", "哨兵模式", {"on": {"type": "boolean"}}, ["on"]),
         _fn("trigger_homelink", "HomeLink车库门"),
