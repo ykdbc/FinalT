@@ -42,6 +42,37 @@ class VehicleGuardrailsTests(unittest.TestCase):
         self.assertIn(guide, live_ws.CONVERSATION_INSTRUCTIONS)
         self.assertIn(guide, live_ws.BACKEND_INSTRUCTIONS)
 
+    def test_checkup_encodes_endpoints_and_reverse_geocodes_location(self):
+        from app.services import voice_actions
+
+        mock_get_data = AsyncMock(return_value={
+            "charge_state": {"battery_level": 60, "battery_range": 164.6, "charging_state": "Disconnected"},
+            "vehicle_state": {"locked": True},
+            "drive_state": {"shift_state": "P", "latitude": 30.620011, "longitude": 119.68},
+        })
+        mock_weather = AsyncMock(return_value={"condition": "中雪", "temperature_c": 1.1, "driving_impact": "路面湿滑"})
+        mock_geo = AsyncMock(return_value={"address": "浙江省湖州市安吉县丰华路", "city": "湖州市", "district": "安吉县", "landmark": "凯承恒隆府内"})
+        with patch("app.services.voice_actions.tesla.get_data", mock_get_data), \
+             patch("app.services.voice_actions._fetch_local_weather", mock_weather), \
+             patch("app.services.voice_actions._reverse_geocode", mock_geo):
+            res = asyncio.run(voice_actions._read_checkup())
+        called_ep = mock_get_data.call_args.args[0]
+        self.assertIn("%3B", called_ep)
+        self.assertNotIn(";", called_ep)
+        self.assertTrue(res["security"]["locked"])
+        self.assertEqual(res["weather"]["condition"], "中雪")
+        self.assertEqual(res["location"]["address"], "浙江省湖州市安吉县丰华路")
+
+        mock_loc = AsyncMock(return_value={"lat": 30.620011, "lon": 119.68, "data_source": "live"})
+        with patch("app.services.voice_actions.tesla.get_location_and_battery", mock_loc), \
+             patch("app.services.voice_actions._reverse_geocode", mock_geo):
+            loc_res = asyncio.run(voice_actions.read_vehicle("location"))
+        self.assertTrue(loc_res["ok"])
+        loc_data = loc_res["executed"][0]["result"]
+        self.assertEqual(loc_data["address"], "浙江省湖州市安吉县丰华路")
+        self.assertNotIn("lat", loc_data)
+        self.assertNotIn("lon", loc_data)
+
 
 if __name__ == "__main__":
     unittest.main()

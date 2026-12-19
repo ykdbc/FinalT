@@ -213,6 +213,10 @@ sudo systemctl restart tesla-gpt.service
 
 ## 版本记录
 
+### v0.2.7 · 2026-12-19
+
+- 修复全车体检 endpoints 分号未编码导致锁车状态与天气缺失的 Bug，并接入百度逆地理编码直接播报中文地址、不再念原始经纬度
+
 ### v0.2.6 · 2026-12-19
 
 - 查车机/车辆状态一律直连 read_vehicle(checkup) 省去多余大模型往返，并禁止 Live 无数据时凭空接话

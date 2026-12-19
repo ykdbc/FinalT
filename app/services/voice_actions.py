@@ -246,6 +246,48 @@ async def _fetch_local_weather(lat: float, lon: float) -> dict | None:
     }
 
 
+async def _reverse_geocode(lat: float, lon: float) -> dict | None:
+    import httpx
+    from app.core.config import get_setting
+
+    ak = get_setting("BAIDU_MAP_AK")
+    if not ak:
+        return None
+    url = "https://api.map.baidu.com/reverse_geocoding/v3/"
+    params = {
+        "ak": ak,
+        "output": "json",
+        "coordtype": "wgs84ll",
+        "location": f"{round(lat, 6)},{round(lon, 6)}",
+        "extensions_poi": "1",
+    }
+    try:
+        async with httpx.AsyncClient(timeout=4.0) as client:
+            resp = await client.get(url, params=params)
+            if not resp.is_success:
+                return None
+            payload = resp.json() or {}
+    except Exception:
+        return None
+    if payload.get("status") != 0:
+        return None
+    res = payload.get("result") or {}
+    formatted = str(res.get("formatted_address") or "").strip()
+    semantic = str(res.get("sematic_description") or "").strip()
+    comp = res.get("addressComponent") or {}
+    city = str(comp.get("city") or "").strip()
+    district = str(comp.get("district") or "").strip()
+    address = f"{formatted}（{semantic}）" if formatted and semantic and semantic not in formatted else (formatted or semantic)
+    if not address:
+        return None
+    return {
+        "address": address,
+        "city": city,
+        "district": district,
+        "landmark": semantic,
+    }
+
+
 def _collect_vehicle_alerts(vs: dict, cs: dict) -> list[str]:
     alerts = []
     tire_labels = (("fl", "左前"), ("fr", "右前"), ("rl", "左后"), ("rr", "右后"))
@@ -279,7 +321,7 @@ def _collect_vehicle_alerts(vs: dict, cs: dict) -> list[str]:
 
 
 async def _read_checkup() -> dict:
-    raw = await tesla.get_data("vehicle_data?endpoints=charge_state;climate_state;vehicle_state;drive_state;location_data")
+    raw = await tesla.get_data("vehicle_data?endpoints=charge_state%3Bclimate_state%3Bvehicle_state%3Bdrive_state%3Blocation_data")
     cs = raw.get("charge_state") or {}
     vs = raw.get("vehicle_state") or {}
     ds = raw.get("drive_state") or {}
@@ -299,9 +341,16 @@ async def _read_checkup() -> dict:
         "all_windows_closed": not open_windows,
         "open_items": open_doors + open_trunks + open_windows,
     }
-    lat = ds.get("latitude")
-    lon = ds.get("longitude")
-    weather = await _fetch_local_weather(lat, lon) if (isinstance(lat, (int, float)) and isinstance(lon, (int, float))) else None
+    lat = ds.get("latitude") if isinstance(ds.get("latitude"), (int, float)) else ds.get("native_latitude")
+    lon = ds.get("longitude") if isinstance(ds.get("longitude"), (int, float)) else ds.get("native_longitude")
+    has_coords = isinstance(lat, (int, float)) and isinstance(lon, (int, float))
+    if has_coords:
+        weather, place = await asyncio.gather(
+            _fetch_local_weather(lat, lon),
+            _reverse_geocode(lat, lon),
+        )
+    else:
+        weather, place = None, None
     battery_range = cs.get("battery_range")
     range_km = round(battery_range * 1.60934, 1) if isinstance(battery_range, (int, float)) else None
     charging_state = cs.get("charging_state")
@@ -320,11 +369,12 @@ async def _read_checkup() -> dict:
         "has_alerts": bool(alerts),
         "alerts": alerts,
         "security": security,
+        "location": place,
         "weather": weather,
         "battery": battery,
         "instruction": (
             "有告警项先报告警，无告警项则直接跳过不提；若车辆处于锁车或停放状态，务必明确播报车门、前后备箱和车窗的锁止与关闭状态；"
-            "随后简报当前定位天气与对驾驶的影响；最后报电量与续航，若正在充电务必播报当前充电状态、功率及预计充满剩余时间。"
+            "随后简报当前中文位置与实时天气及对驾驶的影响（严禁念出原始经纬度数字）；最后报电量与续航，若正在充电务必播报当前充电状态、功率及预计充满剩余时间。"
         ),
     }
 
@@ -355,7 +405,15 @@ async def read_vehicle(kind, category="queries"):
             if kind == "location":
                 if raw.get("data_source") != "live" or any(raw.get(k) is None for k in ("lat", "lon")):
                     raise ServiceError("车辆未提供实时位置，无法确认当前位置")
-                data = {k: raw[k] for k in ("lat", "lon", "data_source")}
+                place = await _reverse_geocode(raw["lat"], raw["lon"])
+                if place:
+                    data = {
+                        "data_source": raw["data_source"],
+                        **place,
+                        "instruction": "直接向车主播报中文地址（address），严禁念出原始经纬度坐标数字。",
+                    }
+                else:
+                    data = {k: raw[k] for k in ("lat", "lon", "data_source")}
             else:
                 if raw.get("battery_level") is None and raw.get("battery_range_km") is None:
                     raise ServiceError("Tesla 没有返回电量或续航")
