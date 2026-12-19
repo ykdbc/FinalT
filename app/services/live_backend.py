@@ -124,8 +124,10 @@ class LiveBackend:
             return redact(result["message"])
         if name == "read_vehicle" and result.get("ok") and result.get("executed"):
             data = result["executed"][0].get("result", {})
+            if data.get("data_source") == "live" and isinstance(data.get("address"), str) and data["address"].strip():
+                return f"车辆当前位置在{data['address'].strip()}。"
             if data.get("data_source") == "live" and all(type(data.get(k)) in (int, float) for k in ("lat", "lon")):
-                return f"车辆实时位置为纬度 {data['lat']}，经度 {data['lon']}。"
+                return "已获取到车辆实时坐标，但暂时无法解析为中文地址，请稍后重试。"
         evidence = json.dumps({"request": speech, "tool": name, "result": tesla_fleet.redact(result)},
                               ensure_ascii=False, separators=(",", ":"))
         output = await self._request(identity, {"instructions": _REPORT, "input": redact(evidence)})

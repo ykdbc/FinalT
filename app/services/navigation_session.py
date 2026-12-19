@@ -429,8 +429,8 @@ async def check_active_trip_traffic(context_id: str) -> str | None:
         driving = shift in {"D", "R", "N"} or (isinstance(speed, (int, float)) and speed > 0)
         if not driving:
             return None
-        lat = ds.get("native_latitude") if ds.get("native_location_supported") else ds.get("latitude")
-        lon = ds.get("native_longitude") if ds.get("native_location_supported") else ds.get("longitude")
+        lat = ds.get("native_latitude") if (ds.get("native_location_supported") and isinstance(ds.get("native_latitude"), (int, float))) else ds.get("latitude")
+        lon = ds.get("native_longitude") if (ds.get("native_location_supported") and isinstance(ds.get("native_longitude"), (int, float))) else ds.get("longitude")
         if not isinstance(lat, (int, float)) or not isinstance(lon, (int, float)):
             return None
         dest_name, dest_lat, dest_lon = last.points[-1]
