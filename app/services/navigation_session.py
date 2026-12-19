@@ -709,7 +709,22 @@ async def _choose_ai_branch(intent, query, context_id, state, still_current, *, 
             evidence)
     except NoReliableMatch:
         _check_ai_current(context_id, state, still_current)
-        return _result(error="百度返回的地点与本次需求不符，未发送导航。", requires_selection=False)
+        # If Baidu already returned candidates and the driver explicitly asked to navigate
+        # (not cancel/negate/preview), prefer the top Baidu match instead of blocking.
+        if (mode in {"navigate", "nearest"} and state.get("candidates") and index is None
+                and not state.get("locality_evidence")
+                and not re.search(r"取消|别导|不要|不去|算了|先不|只看|预览", str(intent or ""))):
+            if mode == "nearest":
+                ranked = [
+                    (i, p.distance_m if isinstance(p.distance_m, (int, float)) else 1e12)
+                    for i, p in enumerate(state["candidates"])
+                ]
+                selected = min(ranked, key=lambda item: item[1])[0]
+            else:
+                selected = 0
+            send, repeat = True, []
+        else:
+            return _result(error="百度返回的地点与本次需求不符，未发送导航。", requires_selection=False)
     _check_ai_current(context_id, state, still_current)
     if type(selected) is not int or not 0 <= selected < len(state["candidates"]) or type(send) is not bool:
         raise ServiceError("模型未返回本次候选的有效选择，尚未发送导航")

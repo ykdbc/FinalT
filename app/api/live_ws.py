@@ -178,6 +178,7 @@ class _LiveBridge:
         self.location = None
         self.last_timing = {True: -1.0, False: -5.0}
         self.recheck_tasks = set()
+        self.delegation_tasks = set()
 
     async def _check_midtrip_traffic(self):
         try:
@@ -694,7 +695,11 @@ class _LiveBridge:
                 return
         if request.offset_ms is not None and turn.start_ms is not None and turn.start_ms > request.offset_ms:
             return
-        if (not turn.text.strip() or turn is not self.turns.current or not self.turns.active()
+        _noise_turn = (
+            turn is not self.turns.current
+            and bool(re.fullmatch(r"[\s\[\]()（）.,，。!！?？嗯啊哦呃哈]*|\[?breath\]?", (self.turns.current.text or "").strip(), re.I))
+        )
+        if (not turn.text.strip() or (turn is not self.turns.current and not _noise_turn) or not self.turns.active()
                 or turn.handled or turn.announced or self.close_requested):
             return
         token = usage.scope.set((self.tool_context_id, turn.number))
@@ -718,7 +723,11 @@ class _LiveBridge:
                 t_decide = time.monotonic()
                 calls, answer = await self.external.decide(identity, instructions, messages)
                 decide_ms += round((time.monotonic() - t_decide) * 1000)
-                if (turn is not self.turns.current or not self.turns.active() or turn.handled
+                _noise_after = (
+                    turn is not self.turns.current
+                    and bool(re.fullmatch(r"[\s\[\]()（）.,，。!！?？嗯啊哦呃哈]*|\[?breath\]?", (self.turns.current.text or "").strip(), re.I))
+                )
+                if ((turn is not self.turns.current and not _noise_after) or not self.turns.active() or turn.handled
                         or turn.announced or self.close_requested or self.input_closed):
                     return
                 if speech == turn.text.strip():
@@ -738,8 +747,7 @@ class _LiveBridge:
                     await self._end(turn)
                     return
                 entries = [(c["name"], r) for c, r in zip(calls, results) if not r.get("already_announced")]
-                nav_finished = any(name in _NAV_TOOLS for name, _ in entries)
-                if not entries or not self.turns.active() or self.close_requested or (turn is not self.turns.current and not nav_finished):
+                if not entries or not self.turns.active() or self.close_requested or (web_batch and turn is not self.turns.current):
                     self.trace.event("commentary", turn.number, current_turn=self.turns.current.number,
                                      status="already_announced" if not entries else "superseded")
                     return
@@ -766,14 +774,17 @@ class _LiveBridge:
                              wake_ms=wake_info["ms"], report_ms=report_ms, total_ms=total_ms)
             wake_stats.reset(wake_stats_token)
             usage.scope.reset(token)
-        await self._commentary(identity, turn, answer, keep_if_moved=any(n in _NAV_TOOLS for n in tool_names))
+        if isinstance(answer, str) and answer.strip():
+            await self._commentary(identity, turn, answer, keep_if_moved=executed and not any(n == "search_web" for n in tool_names))
 
     async def execute_tools(self):
         while True:
             batch = await self.batches.get()
             try:
                 if isinstance(batch, Delegation):
-                    await self._delegate(batch)
+                    task = asyncio.create_task(self._delegate(batch))
+                    self.delegation_tasks.add(task)
+                    task.add_done_callback(self.delegation_tasks.discard)
                 else:
                     await self._managed(*batch)
             finally:
@@ -798,10 +809,10 @@ class _LiveBridge:
             for task in tasks:
                 if not task.done():
                     task.cancel()
-            for task in list(self.recheck_tasks):
+            for task in list(self.recheck_tasks) + list(self.delegation_tasks):
                 if not task.done():
                     task.cancel()
-            await asyncio.gather(*tasks, *self.recheck_tasks, return_exceptions=True)
+            await asyncio.gather(*tasks, *self.recheck_tasks, *self.delegation_tasks, return_exceptions=True)
             if self.ready or self.usage.pending or self.usage.seconds is not None:
                 self.usage.finish()
             await self.turns.close()

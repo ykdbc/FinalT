@@ -284,6 +284,8 @@ class LiveTurns:
         raw = turn.text.strip()
         if not raw or not turn.number:
             raise ServiceError("未取得本次语音原话，未执行操作，请重新说一遍")
+        if not self.active():
+            raise ServiceError("语音连接已断开，未执行操作")
         _noise_turn = (
             turn is not self.current
             and bool(re.fullmatch(r"[\s\[\]()（）.,，。!！?？嗯啊哦呃哈]*|\[?breath\]?", (self.current.text or "").strip(), re.I))

@@ -110,6 +110,41 @@ def _format_checkup_report(data: dict) -> str:
     return "；".join(parts) + "。" if parts else ""
 
 
+def _format_read_vehicle_report(cmd: str, data: dict) -> str:
+    if cmd == "vehicle_checkup":
+        return _format_checkup_report(data)
+    if data.get("data_source") == "live" and isinstance(data.get("address"), str) and data["address"].strip():
+        return f"车辆当前位置在{data['address'].strip()}。"
+    if data.get("data_source") == "live" and all(type(data.get(k)) in (int, float) for k in ("lat", "lon")):
+        return "已获取到车辆实时坐标，但暂时无法解析为中文地址，请稍后重试。"
+    if cmd == "get_vehicle_location_and_battery" and data.get("data_source") == "live":
+        lvl, rng = data.get("battery_level"), data.get("battery_range_km")
+        parts = []
+        if isinstance(lvl, (int, float)):
+            parts.append(f"剩余电量 {int(lvl)}%")
+        if isinstance(rng, (int, float)):
+            parts.append(f"表显续航约 {rng} 公里")
+        if parts:
+            return "，".join(parts) + "。"
+    if cmd == "get_vehicle_state" and isinstance(data.get("vehicle_state"), dict):
+        vs = data["vehicle_state"]
+        tires = []
+        for k, label in (("tpms_pressure_fl", "左前"), ("tpms_pressure_fr", "右前"),
+                         ("tpms_pressure_rl", "左后"), ("tpms_pressure_rr", "右后")):
+            val = vs.get(k)
+            if isinstance(val, (int, float)):
+                tires.append(f"{label}{val:.2f}")
+        if tires:
+            return "当前四轮胎压（bar）：" + "，".join(tires) + "。"
+        if "locked" in vs:
+            lock_txt = "已上锁" if vs.get("locked") else "未上锁"
+            opens = [lbl for k, lbl in (("df", "主驾门"), ("pf", "副驾门"), ("dr", "左后门"), ("pr", "右后门"),
+                                        ("ft", "前备箱"), ("rt", "后备箱"), ("fd_window", "主驾窗"), ("fp_window", "副驾窗"),
+                                        ("rd_window", "左后窗"), ("rp_window", "右后窗")) if vs.get(k)]
+            return f"车辆{lock_txt}，" + (f"未关闭：{'、'.join(opens)}。" if opens else "车门、前后备箱和车窗均已关好。")
+    return ""
+
+
 class LiveBackend:
     def __init__(self, settings):
         self.base, self.key, self.model = settings
@@ -174,14 +209,10 @@ class LiveBackend:
         if name == "read_vehicle" and result.get("ok") and result.get("executed"):
             cmd = result["executed"][0].get("command", "")
             data = result["executed"][0].get("result", {})
-            if cmd == "vehicle_checkup" and isinstance(data, dict):
-                spoken = _format_checkup_report(data)
+            if isinstance(data, dict):
+                spoken = _format_read_vehicle_report(cmd, data)
                 if spoken:
                     return spoken
-            if data.get("data_source") == "live" and isinstance(data.get("address"), str) and data["address"].strip():
-                return f"车辆当前位置在{data['address'].strip()}。"
-            if data.get("data_source") == "live" and all(type(data.get(k)) in (int, float) for k in ("lat", "lon")):
-                return "已获取到车辆实时坐标，但暂时无法解析为中文地址，请稍后重试。"
         evidence = json.dumps({"request": speech, "tool": name, "result": tesla_fleet.redact(result)},
                               ensure_ascii=False, separators=(",", ":"))
         output = await self._request(identity, {"instructions": _REPORT, "input": redact(evidence)})
