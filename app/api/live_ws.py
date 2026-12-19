@@ -665,10 +665,10 @@ class _LiveBridge:
                     return
         await self.send({"type": "response.create", "event_id": self.next_event_id("continue")})
 
-    async def _commentary(self, identity, turn, answer):
+    async def _commentary(self, identity, turn, answer, *, keep_if_moved=False):
         for part in chunks(answer):
-            if (turn is not self.turns.current or not self.turns.active() or self.close_requested
-                    or self.closed.is_set() or self.input_closed):
+            if ((not keep_if_moved and turn is not self.turns.current) or not self.turns.active()
+                    or self.close_requested or self.closed.is_set() or self.input_closed):
                 self.trace.event("commentary", turn.number, status="superseded",
                                  current_turn=self.turns.current.number)
                 return
@@ -766,7 +766,7 @@ class _LiveBridge:
                              wake_ms=wake_info["ms"], report_ms=report_ms, total_ms=total_ms)
             wake_stats.reset(wake_stats_token)
             usage.scope.reset(token)
-        await self._commentary(identity, turn, answer)
+        await self._commentary(identity, turn, answer, keep_if_moved=any(n in _NAV_TOOLS for n in tool_names))
 
     async def execute_tools(self):
         while True:
