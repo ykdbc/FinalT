@@ -213,6 +213,10 @@ sudo systemctl restart tesla-gpt.service
 
 ## 版本记录
 
+### v0.2.6 · 2026-12-19
+
+- 查车机/车辆状态一律直连 read_vehicle(checkup) 省去多余大模型往返，并禁止 Live 无数据时凭空接话
+
 ### v0.2.5 · 2026-12-19
 
 - 修复联网找地点后误调 send_planned_trip 导致导航无响应并增加兜底自动导航；全量梳理 72 项 Tesla Fleet API 能力边界，禁止大灯/单窗/单侧空调等不支持指令的误调用并主动解释与询问替代方案；修复 WebSocket 断开竞态异常

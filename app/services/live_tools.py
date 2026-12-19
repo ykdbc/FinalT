@@ -20,7 +20,7 @@ CORE = [
     _tool("end_conversation", "只用于明确结束交谈。感谢、插话、取消操作、停播、引用、假设、否定或仍有请求时禁用。", {}),
     _tool("search_web", "仅查公开资料，不查私人车辆或账户。",
           {"query": dict(type="string", description="补全上下文的独立公开检索词")}, ["query"]),
-    _tool("read_vehicle", "只查本车。checkup用于“检查车辆/车况体检”（一次查告警、当前定位天气与驾驶影响、电量续航）；climate含实温、设温和开关，battery含续航，body含门窗，tires含胎压，config含车型颜色，"
+    _tool("read_vehicle", "只查本车，优先于queries_router。checkup用于“检查车辆/车况体检/查看车机或车辆状态”（一次并发查告警、门窗锁止、当前定位天气与驾驶影响、电量续航与充电状态）；climate含实温、设温和开关，battery含续航，body含门窗，tires含胎压，config含车型颜色，"
           "firmware_record查历史版本。仅明确要求刷新才用refresh。",
           {"kind": dict(type="string", enum=list(READ_KINDS))}, ["kind"]),
     _tool("set_cabin_temperature", "仅调温不开机，不用先查。只填最终摄氏度，指定单侧只填该侧，否则两侧同值。",
@@ -73,7 +73,7 @@ for _domain in ("climate", "body", "charging", "media"):
 
 DIRECT = {tool["name"]: tool["parameters"] for tool in CORE}
 _FALLBACK = {
-    "queries_router": "仅查read_vehicle未涵盖的本人车辆、保修或配对，禁止用车辆列表兜底。",
+    "queries_router": "仅查read_vehicle未涵盖的保修、软件升级资格或配对信息；查车机状态、车况、电量、门窗、胎压、温度一律用read_vehicle，禁止用queries_router。",
     "vehicle_router": "高级车控，如充电计划、定时出发、软件更新",
     "navigation_router": "仅用于用户亲口报出的经纬度",
     "body_router": "高级车身控制，如车窗通风/关闭、遮阳帘、后备箱、HomeLink等",
