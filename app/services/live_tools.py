@@ -30,7 +30,7 @@ CORE = [
     _tool("plan_trip", "一次规划终点和全部途经需求，按语义判断顺序。无途经点时stops填[]。规划或导航默认send为真，预览、假设或不发时为假。",
           {"destination": {"type":"string","description":"终点地名或品牌，城市另填"},
            "region": _REGION, "initials": _INITIALS,
-           "stops": {"type":"array","minItems":0,"maxItems":3,"items":{
+           "stops": {"type":"array","minItems":0,"maxItems":5,"items":{
                "type":"object","additionalProperties":False,"required":["query","position"],"properties":{
                    "query":{"type":"string","description":"当地通用店名或类型，保留品牌，不填商品或猜分店"},
                    "position":{"type":"string","enum":["early","along","late"],

@@ -117,7 +117,7 @@ class BaiduDestinationTests(unittest.IsolatedAsyncioTestCase):
     async def test_weather_and_conflicting_regions_fail_before_network(self):
         with patch.object(baidu_map.httpx, "AsyncClient") as client:
             for query in ("今天安吉天气", "继续查询今天浙江省安吉县的天气", "安吉气温"):
-                with self.subTest(query=query), self.assertRaisesRegex(ServiceError, "尚未实现天气查询"):
+                with self.subTest(query=query), self.assertRaisesRegex(ServiceError, "不能使用地点搜索代替天气查询"):
                     await baidu_map.search_poi(query, 30.6, 119.7)
             with self.assertRaisesRegex(ServiceError, "不一致"):
                 await baidu_map.search_poi("杭州市Apple Store", 30.6, 119.7, region="湖州市")

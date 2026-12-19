@@ -87,7 +87,8 @@ class MultiActionTests(unittest.IsolatedAsyncioTestCase):
 
         bridge.external = Mock()
         bridge.external.decide = AsyncMock(return_value=(calls, None))
-        bridge.external.report_batch = AsyncMock(return_value="路线已发送，空调25度，主驾1档副驾2档已开启。")
+        bridge.external.report_batch = AsyncMock(return_value="空调25度，主驾1档副驾2档已开启。")
+        bridge.external.report = AsyncMock(return_value="三站路线已发送。")
 
         with patch.object(bridge.turns, "route", side_effect=fake_route), \
                 patch.object(live_ws, "TOOL_NAMES", live_ws.TOOL_NAMES | {"climate_set_seat_heater"}), \
@@ -100,10 +101,16 @@ class MultiActionTests(unittest.IsolatedAsyncioTestCase):
         bridge.external.report_batch.assert_awaited_once()
         reported_entries = bridge.external.report_batch.await_args.args[2]
         self.assertEqual([name for name, _ in reported_entries],
-                         ["plan_trip", "set_cabin_temperature", "climate_set_seat_heater", "climate_set_seat_heater"])
-        payload = json.loads(upstream.send.call_args.args[0])
-        self.assertEqual(payload["type"], "session.commentary.append")
-        self.assertIn("主驾1档副驾2档", payload["content"])
+                         ["set_cabin_temperature", "climate_set_seat_heater", "climate_set_seat_heater"])
+        bridge.external.report.assert_awaited_once()
+        self.assertEqual(bridge.external.report.await_args.args[2], "plan_trip")
+        self.assertEqual(upstream.send.call_count, 2)
+        p_fast = json.loads(upstream.send.call_args_list[0].args[0])
+        p_slow = json.loads(upstream.send.call_args_list[1].args[0])
+        self.assertEqual(p_fast["type"], "session.commentary.append")
+        self.assertIn("主驾1档副驾2档", p_fast["content"])
+        self.assertEqual(p_slow["type"], "session.commentary.append")
+        self.assertIn("三站路线已发送", p_slow["content"])
 
     async def test_duplicate_action_in_same_batch_is_blocked(self):
         upstream = AsyncMock()

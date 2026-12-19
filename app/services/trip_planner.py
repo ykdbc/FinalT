@@ -232,10 +232,10 @@ def discard_trip(context_id):
 async def plan_trip(raw, context_id, *, destination, stops, region="", preferences="", send=False,
                     flexible_order=False, still_current=None, initials="", place_history=()):
     _prune()
-    if (not context_id or not destination.strip() or len(destination) > 120 or not 1 <= len(stops) <= 3
+    if (not context_id or not destination.strip() or len(destination) > 120 or not 1 <= len(stops) <= 5
             or len(region) > 40 or len(preferences) > 300
             or any(not s["query"].strip() or len(s["query"]) > 100 or len(s.get("region", "")) > 40 for s in stops)):
-        raise ServiceError("行程需要明确的终点和一至三个途经需求，未发送导航")
+        raise ServiceError("行程需要明确的终点和一至五个途经需求，未发送导航")
     _pending.pop(context_id, None)
     nav._sessions.pop(context_id, None)
     # Live already identified each destination and its timing. Use its

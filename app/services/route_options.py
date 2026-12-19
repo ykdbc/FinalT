@@ -376,8 +376,8 @@ async def build_options(origin: tuple[float, float], destination: dict, stops: l
     end = _coordinate((destination.get("lat"), destination.get("lon")))
     endpoint = {"name": destination["name"].strip(), "address": str(destination.get("address") or ""),
                 "lat": end[0], "lon": end[1]}
-    if not isinstance(stops, list) or not 1 <= len(stops) <= 3:
-        raise ServiceError("沿途规划需要1到3项途经需求")
+    if not isinstance(stops, list) or not 1 <= len(stops) <= 5:
+        raise ServiceError("沿途规划需要1到5项途经需求")
     requests = []
     for item in stops:
         if (not isinstance(item, dict) or not isinstance(item.get("query"), str) or not item["query"].strip()

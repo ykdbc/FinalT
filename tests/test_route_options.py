@@ -281,7 +281,7 @@ class RouteOptionsTests(unittest.IsolatedAsyncioTestCase):
         cases = [((True, 120), DESTINATION, [{"query": "咖啡", "position": "along"}]),
                  (ORIGIN, {"name": "", "lat": 30.0, "lon": 120.2}, [{"query": "咖啡", "position": "along"}]),
                  (ORIGIN, DESTINATION, []),
-                 (ORIGIN, DESTINATION, [{"query": "咖啡", "position": "along"}] * 4),
+                 (ORIGIN, DESTINATION, [{"query": "咖啡", "position": "along"}] * 6),
                  (ORIGIN, DESTINATION, [{"query": "", "position": "along"}]),
                  (ORIGIN, DESTINATION, [{"query": "咖啡", "position": []}]),
                  (ORIGIN, DESTINATION, [{"query": "咖啡", "position": "along", "region": 3}])]

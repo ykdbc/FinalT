@@ -23,7 +23,7 @@ def _destination(query: str, region: str | None) -> tuple[str, str | None, bool]
     if not text:
         raise ServiceError("请提供要查找的地点")
     if re.search(r"天气|气温|降雨|天气预报", text):
-        raise ServiceError("尚未实现天气查询；不能使用地点搜索代替天气查询")
+        raise ServiceError("查天气请直接问当前天气；不能使用地点搜索代替天气查询")
     navigation = bool(_NAV_PREFIX.match(text))
     text = _NAV_PREFIX.sub("", text, count=1).strip()
     if navigation:

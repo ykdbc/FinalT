@@ -537,7 +537,7 @@ class _LiveBridge:
             if self.repair:
                 self.repair.close()
 
-    async def _invoke(self, call, calls, turn, web_batch):
+    async def _invoke(self, call, calls, turn, web_batch, *, multi_override=None):
         start = time.monotonic()
         superseded = False
         tracked = turn is not None and call.get("name") in TOOL_NAMES
@@ -586,7 +586,8 @@ class _LiveBridge:
             try:
                 result = await self.turns.route(dispatch_category, self.tool_context_id,
                                                 name.removesuffix("_router"), args.get("intent", ""), turn,
-                                                tool_args=args if name in DIRECT else None, multi=len(calls) > 1)
+                                                tool_args=args if name in DIRECT else None,
+                                                multi=len(calls) > 1 if multi_override is None else multi_override)
             finally:
                 usage.scope.reset(accounting)
                 location_provider.reset(provider)
@@ -632,22 +633,29 @@ class _LiveBridge:
             return True
         return False
 
-    async def _run_batch(self, calls, turn, web_batch):
-        """Run navigation concurrently with ordered vehicle/control calls in one turn."""
+    async def _run_batch(self, calls, turn, web_batch, *, multi_override=None):
+        """Run all independent calls concurrently; only keep explicit AC start->temp ordered."""
         if len(calls) == 1:
-            return [await self._invoke(calls[0], calls, turn, web_batch)]
-        nav_indices = [i for i, c in enumerate(calls) if c.get("name") in _NAV_TOOLS]
-        other_indices = [i for i, c in enumerate(calls) if c.get("name") not in _NAV_TOOLS]
+            return [await self._invoke(calls[0], calls, turn, web_batch, multi_override=multi_override)]
         results = [None] * len(calls)
+        ac_start_idx = next((i for i, c in enumerate(calls) if c.get("name") == "auto_conditioning_start"), None)
+        temp_idx = next((i for i, c in enumerate(calls) if c.get("name") == "set_cabin_temperature"), None)
 
-        async def run_seq(indices):
-            for idx in indices:
-                results[idx] = await self._invoke(calls[idx], calls, turn, web_batch)
+        async def run_one(idx):
+            results[idx] = await self._invoke(calls[idx], calls, turn, web_batch, multi_override=multi_override)
 
-        if nav_indices and other_indices:
-            await asyncio.gather(run_seq(nav_indices), run_seq(other_indices))
-        else:
-            await run_seq(list(range(len(calls))))
+        async def run_ac_pair():
+            await run_one(ac_start_idx)
+            await run_one(temp_idx)
+
+        tasks = []
+        paired = {ac_start_idx, temp_idx} if (ac_start_idx is not None and temp_idx is not None) else set()
+        if paired:
+            tasks.append(run_ac_pair())
+        for idx in range(len(calls)):
+            if idx not in paired:
+                tasks.append(run_one(idx))
+        await asyncio.gather(*tasks)
         return results
 
     async def _managed(self, calls, turn):
@@ -739,14 +747,33 @@ class _LiveBridge:
                 executed = True
                 web_batch = any(c["name"] == "search_web" for c in calls)
                 t_tool = time.monotonic()
-                results = await self._run_batch(calls, turn, web_batch)
-                tool_ms = round((time.monotonic() - t_tool) * 1000)
-                if len(calls) > 1:
+                slow_calls = [c for c in calls if c.get("name") in _NAV_TOOLS or c.get("name") == "search_web"]
+                fast_calls = [c for c in calls if c.get("name") not in _NAV_TOOLS and c.get("name") != "search_web"]
+                if slow_calls and fast_calls:
+                    # Stream fast vehicle/control results immediately without waiting for slow navigation/search!
+                    fast_task = asyncio.create_task(self._run_batch(fast_calls, turn, False, multi_override=True))
+                    slow_task = asyncio.create_task(self._run_batch(slow_calls, turn, web_batch, multi_override=True))
+                    fast_results = await fast_task
+                    fast_entries = [(c["name"], r) for c, r in zip(fast_calls, fast_results) if not r.get("already_announced")]
+                    if fast_entries and self.turns.active() and not self.close_requested:
+                        fast_ans = (await self.external.report(identity, speech, fast_entries[0][0], fast_entries[0][1])
+                                    if len(fast_entries) == 1 else
+                                    await self.external.report_batch(identity, speech, fast_entries))
+                        if isinstance(fast_ans, str) and fast_ans.strip():
+                            await self._commentary(identity, turn, fast_ans, keep_if_moved=True)
+                    slow_results = await slow_task
+                    tool_ms = round((time.monotonic() - t_tool) * 1000)
                     turn.handled = True
-                if len(calls) == 1 and calls[0]["name"] == "end_conversation" and results[0].get("end_conversation"):
-                    await self._end(turn)
-                    return
-                entries = [(c["name"], r) for c, r in zip(calls, results) if not r.get("already_announced")]
+                    entries = [(c["name"], r) for c, r in zip(slow_calls, slow_results) if not r.get("already_announced")]
+                else:
+                    results = await self._run_batch(calls, turn, web_batch)
+                    tool_ms = round((time.monotonic() - t_tool) * 1000)
+                    if len(calls) > 1:
+                        turn.handled = True
+                    if len(calls) == 1 and calls[0]["name"] == "end_conversation" and results[0].get("end_conversation"):
+                        await self._end(turn)
+                        return
+                    entries = [(c["name"], r) for c, r in zip(calls, results) if not r.get("already_announced")]
                 if not entries or not self.turns.active() or self.close_requested or (web_batch and turn is not self.turns.current):
                     self.trace.event("commentary", turn.number, current_turn=self.turns.current.number,
                                      status="already_announced" if not entries else "superseded")
