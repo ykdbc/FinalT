@@ -76,6 +76,8 @@
   const FRAGMENT_SHADER = `
             uniform vec3 color;
             uniform float brightness;
+            uniform float time;
+            uniform float lightMode;
             uniform vec3 pointLightPosition;
             varying vec3 vNormal;
             varying vec3 vWorldPosition;
@@ -86,8 +88,17 @@
               float diffuse = max(dot(normal, lightDir), 0.0);
               float fresnel = 1.0 - abs(dot(normal, vec3(0.0, 0.0, 1.0)));
               fresnel = pow(fresnel, 2.0);
-              vec3 finalColor = color * diffuse + color * fresnel * 0.55;
-              gl_FragColor = vec4(finalColor * brightness, 1.0);
+              if (lightMode > 0.5) {
+                float phase = vWorldPosition.x * 0.95 + vWorldPosition.y * 0.85 + vWorldPosition.z * 0.65 + time * 1.1;
+                vec3 rainbow = 0.50 + 0.45 * cos(6.28318 * (phase * 0.36 + vec3(0.0, 0.33, 0.67)));
+                rainbow = mix(rainbow, rainbow * vec3(1.06, 0.96, 1.08), fresnel);
+                float shade = 0.78 + 0.22 * diffuse + fresnel * 0.18;
+                float alpha = clamp(0.40 + (diffuse * 0.38 + fresnel * 0.36) * clamp(brightness, 0.55, 1.5), 0.30, 0.95);
+                gl_FragColor = vec4(clamp(rainbow * shade, 0.0, 1.0), alpha);
+              } else {
+                vec3 finalColor = color * diffuse + color * fresnel * 0.55;
+                gl_FragColor = vec4(finalColor * brightness, 1.0);
+              }
             }
           `;
 
@@ -153,7 +164,7 @@
       geometry = new THREE.IcosahedronGeometry(1.12, 4);
       material = new THREE.ShaderMaterial({
         uniforms: {
-          time: { value: 0 }, brightness: { value: brightness },
+          time: { value: 0 }, brightness: { value: brightness }, lightMode: { value: 0 },
           lowBand: { value: 0 }, midBand: { value: 0 }, highBand: { value: 0 }, centroid: { value: 0 },
           pointLightPosition: { value: new THREE.Vector3(0, 0, 5) },
           color: { value: new THREE.Color(0x24a8f2) },
@@ -170,7 +181,9 @@
       if (!fallbackContext) return;
       const ctx = fallbackContext, radius = Math.min(width, height) * (0.36 + bands.low * Math.sin(time * 0.0002) * 0.01);
       ctx.clearRect(0, 0, width, height); ctx.save(); ctx.translate(width / 2, height / 2);
-      ctx.lineWidth = isLightTheme() ? 0.85 : 0.65; ctx.strokeStyle = isLightTheme() ? "#0284c7" : "#24a8f2";
+      const light = isLightTheme();
+      ctx.lineWidth = light ? 0.9 : 0.65;
+      if (!light) ctx.strokeStyle = "#24a8f2";
       const rings = 17, segments = 48, rotation = time * 0.00014;
       const project = (latitude, longitude) => {
         const noise = Math.sin(longitude * 3 + time * 0.0005) * Math.sin(latitude * 4 - time * 0.0003);
@@ -188,7 +201,11 @@
           const longitude = col / segments * Math.PI * 2;
           const a = project(latitude, longitude), b = project(latitude, longitude + Math.PI * 2 / segments);
           const c = project(Math.min(Math.PI / 2, latitude + Math.PI / rings), longitude + Math.PI / segments);
-          ctx.globalAlpha = Math.min(1, brightness * (0.12 + a.light * 0.5 + Math.abs(a.z) * 0.13));
+          if (light) {
+            const hue = ((row / rings) * 200 + (col / segments) * 160 + time * 0.04) % 360;
+            ctx.strokeStyle = `hsl(${hue.toFixed(0)}, 86%, 50%)`;
+          }
+          ctx.globalAlpha = Math.min(1, brightness * (light ? (0.28 + a.light * 0.45) : (0.12 + a.light * 0.5 + Math.abs(a.z) * 0.13)));
           ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.lineTo(c.x, c.y); ctx.stroke();
         }
       }
@@ -221,9 +238,10 @@
       try {
         if (renderer) {
           const light = isLightTheme();
-          material.uniforms.color.value.setHex(light ? 0x0284c7 : 0x24a8f2);
+          material.uniforms.lightMode.value = light ? 1.0 : 0.0;
+          material.uniforms.color.value.setHex(0x24a8f2);
           material.uniforms.time.value = now * (reducedMotion ? 0.00006 : 0.0003);
-          material.uniforms.brightness.value = light ? Math.min(1.45, brightness * 1.1) : brightness;
+          material.uniforms.brightness.value = brightness;
           material.uniforms.lowBand.value = bands.low; material.uniforms.midBand.value = bands.mid;
           material.uniforms.highBand.value = bands.high; material.uniforms.centroid.value = bands.centroid;
           material.uniforms.pointLightPosition.value.set(Math.cos(angle) * 4.5, elevation * 4, 2.5 + Math.sin(angle) * 2);
