@@ -88,15 +88,15 @@
               float diffuse = max(dot(normal, lightDir), 0.0);
               float fresnel = 1.0 - abs(dot(normal, vec3(0.0, 0.0, 1.0)));
               fresnel = pow(fresnel, 2.0);
+              float phase = vWorldPosition.x * 0.95 + vWorldPosition.y * 0.85 + vWorldPosition.z * 0.65 + time * 1.1;
+              vec3 rainbow = 0.50 + 0.45 * cos(6.28318 * (phase * 0.36 + vec3(0.0, 0.33, 0.67)));
               if (lightMode > 0.5) {
-                float phase = vWorldPosition.x * 0.95 + vWorldPosition.y * 0.85 + vWorldPosition.z * 0.65 + time * 1.1;
-                vec3 rainbow = 0.50 + 0.45 * cos(6.28318 * (phase * 0.36 + vec3(0.0, 0.33, 0.67)));
                 rainbow = mix(rainbow, rainbow * vec3(1.06, 0.96, 1.08), fresnel);
                 float shade = 0.78 + 0.22 * diffuse + fresnel * 0.18;
                 float alpha = clamp(0.40 + (diffuse * 0.38 + fresnel * 0.36) * clamp(brightness, 0.55, 1.5), 0.30, 0.95);
                 gl_FragColor = vec4(clamp(rainbow * shade, 0.0, 1.0), alpha);
               } else {
-                vec3 finalColor = color * diffuse + color * fresnel * 0.55;
+                vec3 finalColor = rainbow * diffuse + rainbow * fresnel * 0.55;
                 gl_FragColor = vec4(finalColor * brightness, 1.0);
               }
             }
@@ -183,7 +183,6 @@
       ctx.clearRect(0, 0, width, height); ctx.save(); ctx.translate(width / 2, height / 2);
       const light = isLightTheme();
       ctx.lineWidth = light ? 0.9 : 0.65;
-      if (!light) ctx.strokeStyle = "#24a8f2";
       const rings = 17, segments = 48, rotation = time * 0.00014;
       const project = (latitude, longitude) => {
         const noise = Math.sin(longitude * 3 + time * 0.0005) * Math.sin(latitude * 4 - time * 0.0003);
@@ -201,10 +200,8 @@
           const longitude = col / segments * Math.PI * 2;
           const a = project(latitude, longitude), b = project(latitude, longitude + Math.PI * 2 / segments);
           const c = project(Math.min(Math.PI / 2, latitude + Math.PI / rings), longitude + Math.PI / segments);
-          if (light) {
-            const hue = ((row / rings) * 200 + (col / segments) * 160 + time * 0.04) % 360;
-            ctx.strokeStyle = `hsl(${hue.toFixed(0)}, 86%, 50%)`;
-          }
+          const hue = ((row / rings) * 200 + (col / segments) * 160 + time * 0.04) % 360;
+          ctx.strokeStyle = `hsl(${hue.toFixed(0)}, ${light ? 86 : 90}%, ${light ? 50 : 60}%)`;
           ctx.globalAlpha = Math.min(1, brightness * (light ? (0.28 + a.light * 0.45) : (0.12 + a.light * 0.5 + Math.abs(a.z) * 0.13)));
           ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.lineTo(c.x, c.y); ctx.stroke();
         }
