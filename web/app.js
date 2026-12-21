@@ -1261,6 +1261,35 @@ window.addEventListener("pagehide", () => {
 window.addEventListener("pageshow", mountVoiceMatter);
 mountVoiceMatter();
 setAccessControls();
+(function initThemeSync() {
+  const STORAGE_KEY = "tesla_gpt_theme";
+  const MODES = ["auto", "light", "dark"];
+  const LABELS = { auto: "主题: 自动", light: "主题: 浅色", dark: "主题: 深色" };
+  const mq = window.matchMedia?.("(prefers-color-scheme: light)");
+  const btn = document.getElementById("themeToggle");
+  const meta = document.getElementById("themeColorMeta");
+  let mode = "auto";
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (MODES.includes(saved)) mode = saved;
+  } catch {}
+  function apply() {
+    const resolved = mode === "auto" ? (mq?.matches ? "light" : "dark") : mode;
+    if (mode === "auto") delete document.documentElement.dataset.theme;
+    else document.documentElement.dataset.theme = mode;
+    document.documentElement.dataset.resolvedTheme = resolved;
+    if (meta) meta.setAttribute("content", resolved === "light" ? "#f3f5f8" : "#0b0e14");
+    if (btn) btn.textContent = LABELS[mode];
+  }
+  btn?.addEventListener("click", () => {
+    mode = MODES[(MODES.indexOf(mode) + 1) % MODES.length];
+    try { localStorage.setItem(STORAGE_KEY, mode); } catch {}
+    apply();
+  });
+  mq?.addEventListener?.("change", () => { if (mode === "auto") apply(); });
+  apply();
+})();
+
 fetch("/api/auth/status", { credentials: "same-origin", cache: "no-store" })
   .then(async (response) => {
     if (!response.ok) throw new Error("无法连接服务，请确认服务已启动");

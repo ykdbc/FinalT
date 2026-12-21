@@ -100,6 +100,7 @@
     const bands = { low: 0, mid: 0, high: 0, centroid: 0 };
     let targetAngle = angle, elevation = 0.3, targetElevation = elevation;
     const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const isLightTheme = () => document.documentElement?.dataset?.resolvedTheme === "light";
     const clamp = (value, max = 1) => Math.min(max, Math.max(0, Number(value) || 0));
 
     function disposeWebGL() {
@@ -169,7 +170,7 @@
       if (!fallbackContext) return;
       const ctx = fallbackContext, radius = Math.min(width, height) * (0.36 + bands.low * Math.sin(time * 0.0002) * 0.01);
       ctx.clearRect(0, 0, width, height); ctx.save(); ctx.translate(width / 2, height / 2);
-      ctx.lineWidth = 0.65; ctx.strokeStyle = "#24a8f2";
+      ctx.lineWidth = isLightTheme() ? 0.85 : 0.65; ctx.strokeStyle = isLightTheme() ? "#0284c7" : "#24a8f2";
       const rings = 17, segments = 48, rotation = time * 0.00014;
       const project = (latitude, longitude) => {
         const noise = Math.sin(longitude * 3 + time * 0.0005) * Math.sin(latitude * 4 - time * 0.0003);
@@ -219,8 +220,10 @@
       angle += (targetAngle - angle) * lightBlend; elevation += (targetElevation - elevation) * lightBlend;
       try {
         if (renderer) {
+          const light = isLightTheme();
+          material.uniforms.color.value.setHex(light ? 0x0284c7 : 0x24a8f2);
           material.uniforms.time.value = now * (reducedMotion ? 0.00006 : 0.0003);
-          material.uniforms.brightness.value = brightness;
+          material.uniforms.brightness.value = light ? Math.min(1.45, brightness * 1.1) : brightness;
           material.uniforms.lowBand.value = bands.low; material.uniforms.midBand.value = bands.mid;
           material.uniforms.highBand.value = bands.high; material.uniforms.centroid.value = bands.centroid;
           material.uniforms.pointLightPosition.value.set(Math.cos(angle) * 4.5, elevation * 4, 2.5 + Math.sin(angle) * 2);
